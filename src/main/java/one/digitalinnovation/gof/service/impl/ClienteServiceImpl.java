@@ -11,12 +11,20 @@ import one.digitalinnovation.gof.model.Endereco;
 import one.digitalinnovation.gof.model.EnderecoRepository;
 import one.digitalinnovation.gof.service.ClienteService;
 import one.digitalinnovation.gof.service.ViaCepService;
+import one.digitalinnovation.gof.validation.ClienteValidationChain;
 
 /**
  * Implementação da <b>Strategy</b> {@link ClienteService}, a qual pode ser
  * injetada pelo Spring (via {@link Autowired}). Com isso, como essa classe é um
  * {@link Service}, ela será tratada como um <b>Singleton</b>.
- * 
+ *
+ * <p>Atua também como <b>Facade</b>, abstraindo a complexidade de:</p>
+ * <ul>
+ *   <li>Executar a esteira de validação (<b>Chain of Responsibility</b>)</li>
+ *   <li>Integrar com a API externa ViaCEP via OpenFeign</li>
+ *   <li>Persistir dados no banco H2 via Spring Data JPA</li>
+ * </ul>
+ *
  * @author falvojr
  */
 @Service
@@ -29,6 +37,8 @@ public class ClienteServiceImpl implements ClienteService {
 	private EnderecoRepository enderecoRepository;
 	@Autowired
 	private ViaCepService viaCepService;
+	@Autowired
+	private ClienteValidationChain validationChain;
 	
 	// Strategy: Implementar os métodos definidos na interface.
 	// Facade: Abstrair integrações com subsistemas, provendo uma interface simples.
@@ -48,11 +58,15 @@ public class ClienteServiceImpl implements ClienteService {
 
 	@Override
 	public void inserir(Cliente cliente) {
+		// Chain of Responsibility: Executar a esteira de validação antes de persistir.
+		validationChain.executar(cliente);
 		salvarClienteComCep(cliente);
 	}
 
 	@Override
 	public void atualizar(Long id, Cliente cliente) {
+		// Chain of Responsibility: Executar a esteira de validação antes de atualizar.
+		validationChain.executar(cliente);
 		// Buscar Cliente por ID, caso exista:
 		Optional<Cliente> clienteBd = clienteRepository.findById(id);
 		if (clienteBd.isPresent()) {
@@ -81,3 +95,4 @@ public class ClienteServiceImpl implements ClienteService {
 	}
 
 }
+
